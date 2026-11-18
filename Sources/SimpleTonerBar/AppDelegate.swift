@@ -114,7 +114,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About SimpleTonerBar", action: #selector(openAbout), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: "About MacTonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
 
@@ -145,7 +145,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About SimpleTonerBar", action: #selector(openAbout), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: "About MacTonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
 
@@ -168,7 +168,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let alert = NSAlert()
         alert.messageText = "Move to Applications?"
-        alert.informativeText = "SimpleTonerBar is not in your Applications folder. Would you like to move it there?"
+        alert.informativeText = "MacTonerMenuBar is not in your Applications folder. Would you like to move it there?"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Move to Applications")
         alert.addButton(withTitle: "Not Now")
@@ -408,7 +408,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About SimpleTonerBar", action: #selector(openAbout), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: "About MacTonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
 
@@ -419,7 +419,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openAbout() {
         let alert = NSAlert()
-        alert.messageText = "SimpleTonerBar"
+        alert.messageText = "MacTonerMenuBar"
         alert.informativeText = "A macOS menu bar utility that auto-discovers printers and displays toner levels via SNMP.\n\nhttps://github.com/baldwinsung/toner-menubar"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Open GitHub")

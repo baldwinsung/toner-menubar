@@ -1,5 +1,9 @@
 
-# SimpleTonerBar
+# MacTonerMenuBar
+
+Installs as `/Applications/MacTonerMenuBar.app` (called SimpleTonerBar before
+2026-11-18; `build.sh` removes the old copy, settings carry over). The Swift
+package and target keep the old `SimpleTonerBar` name.
 
 A lightweight macOS menu bar utility that auto-discovers network printers and displays toner levels, paper tray status, and page counts via SNMP.
 
@@ -54,7 +58,7 @@ This builds a release binary, creates a `.app` bundle, and copies it to `/Applic
 To launch after installing:
 
 ```bash
-open /Applications/SimpleTonerBar.app
+open /Applications/MacTonerMenuBar.app
 ```
 
 ## Build from Source
