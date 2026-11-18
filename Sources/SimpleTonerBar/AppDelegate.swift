@@ -420,14 +420,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openAbout() {
         let alert = NSAlert()
         alert.messageText = "SimpleTonerBar"
-        alert.informativeText = "A macOS menu bar utility that auto-discovers printers and displays toner levels via SNMP.\n\nhttps://github.com/baldwinsung/SimpleTonerBar"
+        alert.informativeText = "A macOS menu bar utility that auto-discovers printers and displays toner levels via SNMP.\n\nhttps://github.com/baldwinsung/toner-menubar"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Open GitHub")
         alert.addButton(withTitle: "OK")
 
         let response = alert.runModal()
         if response == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(URL(string: "https://github.com/baldwinsung/SimpleTonerBar")!)
+            NSWorkspace.shared.open(URL(string: "https://github.com/baldwinsung/toner-menubar")!)
         }
     }
 
