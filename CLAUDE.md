@@ -12,6 +12,7 @@ SimpleTonerBar is a macOS menu bar utility that monitors printer toner/supply le
 - **Build:** Open `Package.swift` in Xcode and run the `SimpleTonerBar` target
 - **CLI build:** `swift build`
 - **CLI run:** `swift run SimpleTonerBar`
+- **App bundle:** `./bundle.sh` → `dist/MacTonerMenuBar.app`; `./build.sh` also installs it. CI (`.github/workflows/build.yml`) publishes a release with `install.sh` on every push to main.
 
 Swift Package Manager executable with no external dependencies (uses Foundation, AppKit, SwiftUI).
 

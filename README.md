@@ -45,15 +45,21 @@ Click the menu bar icon to see:
 - Xcode 15+ (for building)
 - A network printer with SNMP enabled (community string: `public`)
 
-## Install
-
-Build and install to `/Applications` in one step:
+## Install / upgrade
 
 ```bash
-./build.sh
+curl -fsSL https://raw.githubusercontent.com/baldwinsung/toner-menubar/main/install.sh | bash
 ```
 
-This builds a release binary, creates a `.app` bundle, and copies it to `/Applications` via `ditto`.
+Downloads the latest [release](https://github.com/baldwinsung/toner-menubar/releases)
+(universal, ad-hoc signed), checks its SHA-256, quits the running app, removes
+older copies (including `SimpleTonerBar.app`), installs to `/Applications` and
+relaunches. Settings carry over. Behind a proxy, `export https_proxy=…` first.
+
+Every push to `main` builds on GitHub Actions (macOS) and publishes release
+`v<VERSION>.<commit count>`.
+
+From source instead (Xcode command line tools): `./build.sh`.
 
 To launch after installing:
 
