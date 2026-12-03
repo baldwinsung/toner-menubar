@@ -10,6 +10,8 @@ A lightweight macOS menu bar utility that auto-discovers network printers and di
 > ⚠️ **Disclaimer:** This software is provided "as is", without warranty of any kind. The author(s) are not liable for any damages or issues arising from the use of this software. Use at your own risk. See [LICENSE](LICENSE) for full details.
 
 > 🤖 **AI Disclosure:** This project was created with assistance from [Claude](https://claude.ai) by Anthropic.
+<img src="screenshots/toner-menubar.png" width="460" alt="Mock-up of the menu: toner levels, trays, page count, poll status (made-up values)">
+
 ## Menu Bar
 
 The menu bar shows a compact, color-coded summary of toner levels with colored circles matching each supply:
