@@ -54,7 +54,7 @@ curl -fsSL https://raw.githubusercontent.com/baldwinsung/toner-menubar/main/inst
 ```
 
 Downloads the latest [release](https://github.com/baldwinsung/toner-menubar/releases)
-(universal, ad-hoc signed), checks its SHA-256, quits the running app, removes
+(universal, signed with a fixed self-signed certificate), checks its SHA-256, quits the running app, removes
 older copies (including `SimpleTonerBar.app`), installs to `/Applications` and
 relaunches. Settings carry over. Behind a proxy, `export https_proxy=…` first.
 
