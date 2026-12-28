@@ -41,6 +41,8 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key>     <string>13.0</string>
     <key>LSUIElement</key>                <true/>
     <key>NSHighResolutionCapable</key>    <true/>
+    <key>NSLocalNetworkUsageDescription</key> <string>Finds your printer and reads its toner levels.</string>
+    <key>NSBonjourServices</key>          <array><string>_ipp._tcp</string><string>_ipps._tcp</string></array>
     <key>NSHumanReadableCopyright</key>   <string>© 2026 Baldwin Sung. MIT License.</string>
 </dict>
 </plist>

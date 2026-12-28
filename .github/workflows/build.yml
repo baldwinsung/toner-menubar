@@ -74,7 +74,11 @@ jobs:
         run: |
           dns-sd -R "CI Printer" _ipp._tcp local 631 rp=ipp/print ty=CI & adv=$!
           sleep 2
-          dist/TonerMenuBar.app/Contents/MacOS/TonerMenuBar --find-printer | tee found.txt
+          # The bare program: macOS holds the packaged app's search until someone
+          # answers the Local Network question, and nobody can here.
+          .build/apple/Products/Release/TonerMenuBar --find-printer | tee found.txt
+          echo "Packaged app (for information):"
+          dist/TonerMenuBar.app/Contents/MacOS/TonerMenuBar --find-printer || true
           kill $adv
           grep -q 'Found: CI Printer at ' found.txt
 
