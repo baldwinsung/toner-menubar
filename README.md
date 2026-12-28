@@ -49,6 +49,9 @@ Click the menu bar icon to see:
 - **SNMP monitoring** — uses SNMPv2c (RFC 3805 Printer MIB) to read toner levels, paper trays, and page counts
 - **Color-coded display** — colored circles for Black, Cyan, Magenta, and Yellow in both the menu bar and dropdown
 - **Configurable poll schedule** — choose from Twice Daily (10am & 7pm), Every Hour, Every 6 Hours, or Once Daily (10am)
+- **Low toner warnings** — when a printer stops giving a percentage near the end of a cartridge, shows "very low, replace soon" from its own alert instead of a question mark
+- **Help → Copy Summary** (⌘C) — copies versions, levels, printer alerts and what the last search saw as text, for a chat or a bug report. Includes the printer's IP address
+- **Help → Check for Updates** — installs new releases from GitHub
 - **Manual refresh** — poll on demand via the dropdown menu (Cmd+R)
 - **Open at Login** — toggle to launch automatically on login
 - **Move to Applications** — on first launch, offers to install itself to `/Applications`

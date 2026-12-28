@@ -7,6 +7,18 @@ struct TonerSupply {
     let percent: Int?
     let level: Int?
     let maxCapacity: Int?
+    /// What the printer's alert table says about this supply, if anything.
+    var condition: SupplyCondition? = nil
+
+    /// "42%", "very low, replace soon", "42%, low" or "level unknown".
+    var levelText: String {
+        switch (percent, condition) {
+        case let (percent?, condition?): return "\(percent)%, \(condition.rawValue)"
+        case let (percent?, nil): return "\(percent)%"
+        case let (nil, condition?): return condition.rawValue
+        case (nil, nil): return "level unknown"
+        }
+    }
 
     var shortCode: String {
         let lower = name.lowercased()
@@ -16,6 +28,31 @@ struct TonerSupply {
         if lower.contains("yellow") { return "Y" }
         return String(name.prefix(1)).uppercased()
     }
+}
+
+/// Printers stop giving a percentage near the end of a cartridge and raise an
+/// alert instead, e.g. HP's "cartridgeBeyondVeryLow".
+enum SupplyCondition: String {
+    case empty = "empty, replace now"
+    case veryLow = "very low, replace soon"
+    case low = "low"
+
+    init?(alert: String) {
+        let text = alert.lowercased().filter { $0.isLetter }
+        if text.contains("verylow") || text.contains("almostempty") { self = .veryLow }
+        else if text.contains("empty") || text.contains("depleted") { self = .empty }
+        else if text.contains("low") { self = .low }
+        else { return nil }
+    }
+}
+
+/// One row of the printer's alert table (prtAlertTable).
+struct PrinterAlert {
+    let text: String
+    /// The part of the printer it is about; 11 = supplies.
+    let group: Int?
+    /// Which one in that group, e.g. the supply number.
+    let index: Int?
 }
 
 struct PaperTray {
@@ -42,6 +79,7 @@ struct PrinterStatus {
     let pageCount: Int?
     let isOnline: Bool
     var source: StatusSource = .snmp
+    var alerts: [PrinterAlert] = []
 }
 
 class TonerMonitor {
@@ -60,6 +98,12 @@ class TonerMonitor {
     private let inputMaxCapacityOID  = "1.3.6.1.2.1.43.8.2.1.9.1"
     private let inputCurrentLevelOID = "1.3.6.1.2.1.43.8.2.1.10.1"
     private let inputMediaNameOID    = "1.3.6.1.2.1.43.8.2.1.12.1"
+
+    // RFC 3805 alert table columns
+    private let alertGroupOID        = "1.3.6.1.2.1.43.18.1.1.4"
+    private let alertGroupIndexOID   = "1.3.6.1.2.1.43.18.1.1.5"
+    private let alertDescriptionOID  = "1.3.6.1.2.1.43.18.1.1.8"
+    private let alertGroupSupplies   = 11
 
     private func snmpGet(host: String, oid: String) async -> Result<SnmpVariableBinding, Error> {
         await SnmpGate.shared.send(host: host, command: .getRequest, community: community, oid: oid)
@@ -89,12 +133,21 @@ class TonerMonitor {
             async let pageCountResult = fetchPageCount(host: host)
             async let traysResult = fetchAllPaperTrays(host: host)
 
-            let supplies = await suppliesResult
+            async let alertsResult = fetchAlerts(host: host)
+
+            let alerts = await alertsResult
+            let supplies = await suppliesResult.map { index, supply in
+                var supply = supply
+                supply.condition = alerts
+                    .filter { $0.group == alertGroupSupplies && $0.index == index }
+                    .compactMap { SupplyCondition(alert: $0.text) }.first
+                return supply
+            }
             let pageCount = await pageCountResult
             let trays = await traysResult
 
             let status = PrinterStatus(
-                supplies: supplies, paperTrays: trays, pageCount: pageCount, isOnline: true, source: .snmp
+                supplies: supplies, paperTrays: trays, pageCount: pageCount, isOnline: true, source: .snmp, alerts: alerts
             )
             if !supplies.isEmpty { return status }
             // Answered SNMP but exposes no Printer MIB — IPP may still have the levels.
@@ -125,7 +178,7 @@ class TonerMonitor {
         }
     }
 
-    private func fetchAllSupplies(host: String) async -> [TonerSupply] {
+    private func fetchAllSupplies(host: String) async -> [(Int, TonerSupply)] {
         let entries = await walkSupplyDescriptions(host: host)
         return await fetchSupplyLevels(host: host, entries: entries)
     }
@@ -164,8 +217,8 @@ class TonerMonitor {
         return results
     }
 
-    private func fetchSupplyLevels(host: String, entries: [(index: Int, name: String)]) async -> [TonerSupply] {
-        var supplies: [TonerSupply] = []
+    private func fetchSupplyLevels(host: String, entries: [(index: Int, name: String)]) async -> [(Int, TonerSupply)] {
+        var supplies: [(Int, TonerSupply)] = []
 
         for (index, name) in entries {
             let maxOID = "\(supplyMaxCapacityOID).\(index)"
@@ -188,7 +241,7 @@ class TonerMonitor {
                 percent = nil
             }
 
-            supplies.append(TonerSupply(name: name, percent: percent, level: level, maxCapacity: maxCapacity))
+            supplies.append((index, TonerSupply(name: name, percent: percent, level: level, maxCapacity: maxCapacity)))
         }
 
         return supplies
@@ -243,6 +296,27 @@ class TonerMonitor {
         }
 
         return results
+    }
+
+    /// Active alerts. The rows end in one number on some printers and two on
+    /// others, so keep whatever follows the column as the row's key.
+    private func fetchAlerts(host: String) async -> [PrinterAlert] {
+        var alerts: [PrinterAlert] = []
+        var currentOID = alertDescriptionOID
+        while alerts.count < 20 {
+            guard case .success(let binding) = await snmpGetNext(host: host, oid: currentOID) else { break }
+            let returnedOID = binding.oid.description
+            guard returnedOID.hasPrefix(alertDescriptionOID + "."), returnedOID != currentOID,
+                  case .octetString(let data) = binding.value else { break }
+            let row = returnedOID.dropFirst(alertDescriptionOID.count)
+            let group = extractInt(from: await snmpGet(host: host, oid: alertGroupOID + row))
+            let index = extractInt(from: await snmpGet(host: host, oid: alertGroupIndexOID + row))
+            if let text = Self.normalizeName(String(data: data, encoding: .utf8)) {
+                alerts.append(PrinterAlert(text: text, group: group, index: index))
+            }
+            currentOID = returnedOID
+        }
+        return alerts
     }
 
     private func fetchPageCount(host: String) async -> Int? {

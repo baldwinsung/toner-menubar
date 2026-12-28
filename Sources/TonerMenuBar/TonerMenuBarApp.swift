@@ -29,11 +29,42 @@ func runLoginItemCommand() {
     exit(want == "status" || enabled == (want == "on") ? 0 : 1)
 }
 
+/// `--find-printer`: run the app's own search, print what it finds, and exit.
+/// Exits 0 if it found a printer. CI uses it against an advertised test printer.
+func runFindPrinterCommand() {
+    guard CommandLine.arguments.contains("--find-printer") else { return }
+    let discovery = PrinterDiscovery()
+    var done = false
+    discovery.onPrinterFound = { printer in
+        print("Found: \(printer.name) at \(printer.host) \(printer.uri ?? "")")
+        done = true
+    }
+    discovery.startDiscovery()
+    let deadline = Date().addingTimeInterval(15)
+    while !done && Date() < deadline {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    }
+    if !done { print("No printer found") }
+    print(discovery.log.joined(separator: "\n"))
+    exit(done ? 0 : 1)
+}
+
+/// `--summary`: print what Copy Summary copies, and exit.
+func runSummaryCommand() {
+    guard CommandLine.arguments.contains("--summary") else { return }
+    print(AppDelegate().summary())
+    exit(0)
+}
+
 @main
 struct TonerMenuBarApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
-    init() { runLoginItemCommand() }
+    init() {
+        runLoginItemCommand()
+        runFindPrinterCommand()
+        runSummaryCommand()
+    }
 
     var body: some Scene {
         Settings {

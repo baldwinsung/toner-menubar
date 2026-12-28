@@ -26,6 +26,15 @@ class PrinterDiscovery: ObservableObject {
     /// How long to give Bonjour and `lpstat -v` before falling back to `lpstat -s`.
     var fallbackDelay: TimeInterval = 8
 
+    /// What the last search did, for Copy Summary. Main queue only.
+    private(set) var log: [String] = []
+    private var searchStarted = Date()
+
+    private func note(_ text: String) {
+        let line = String(format: "%5.1fs  %@", Date().timeIntervalSince(searchStarted), text)
+        if log.count < 40 { log.append(line) }
+    }
+
     private var browsers: [NWBrowser] = []
     private var resolvers: [String: NetService] = [:]
     private var activeResolvers: [String: ServiceResolver] = [:]
@@ -33,6 +42,8 @@ class PrinterDiscovery: ObservableObject {
 
     func startDiscovery() {
         printers = []
+        log = []
+        searchStarted = Date()
         resolvers.removeAll()
         activeResolvers.removeAll()
 
@@ -50,13 +61,21 @@ class PrinterDiscovery: ObservableObject {
                 self.handleBrowseResults(results)
             }
 
-            browser.stateUpdateHandler = { state in
-                if case .failed = state {
+            browser.stateUpdateHandler = { [weak self] state in
+                switch state {
+                case .ready: self?.note("Bonjour \(serviceType): searching")
+                // "PolicyDenied" here means Local Network access is off for the app.
+                case .waiting(let error): self?.note("Bonjour \(serviceType): waiting, \(error)")
+                case .failed(let error):
+                    self?.note("Bonjour \(serviceType): failed, \(error)")
                     browser.cancel()
+                default: break
                 }
             }
 
-            browser.start(queue: .global(qos: .userInitiated))
+            // Main queue: a NetService made on a background queue is scheduled on
+            // a run loop that never runs, so its address never arrives.
+            browser.start(queue: .main)
             browsers.append(browser)
         }
 
@@ -93,7 +112,12 @@ class PrinterDiscovery: ObservableObject {
             if self.resolvers[key] != nil { continue }
 
             let resolver = ServiceResolver(service: service, model: model, location: location, resourcePath: resourcePath) { [weak self] printer in
-                guard let self, let printer else { return }
+                guard let self else { return }
+                guard let printer else {
+                    self.note("\(name) (\(type)): no address")
+                    return
+                }
+                self.note("\(name) (\(type)): \(printer.host)")
                 DispatchQueue.main.async {
                     if !self.printers.contains(where: { $0.host == printer.host }) {
                         self.printers.append(printer)
@@ -101,11 +125,10 @@ class PrinterDiscovery: ObservableObject {
                     }
                 }
             }
+            note("\(name) (\(type)): found, looking up its address")
             self.resolvers[key] = service
             self.activeResolvers[key] = resolver
-            DispatchQueue.main.async {
-                resolver.resolve()
-            }
+            resolver.resolve()
         }
     }
 
@@ -145,6 +168,7 @@ class PrinterDiscovery: ObservableObject {
             guard let self else { return }
             let printers = Self.querySystemPrinters()
             DispatchQueue.main.async {
+                self.note("Printers added to this Mac: \(printers.count)")
                 for printer in printers {
                     if !self.printers.contains(where: { $0.host == printer.host }) {
                         self.printers.append(printer)
@@ -357,15 +381,12 @@ private class ServiceResolver: NSObject, NetServiceDelegate {
     }
 
     func netServiceDidResolveAddress(_ sender: NetService) {
-        guard !resolved else { return }
+        // Called again as more addresses arrive: IPv6 can come before IPv4.
+        guard !resolved, let ip = ipv4Address(from: sender.addresses ?? []) else { return }
         resolved = true
-        if let ip = ipv4Address(from: sender.addresses ?? []) {
-            completion(DiscoveredPrinter(
-                name: sender.name, host: ip, model: model, location: location, uri: ippURI(host: ip, port: sender.port)
-            ))
-        } else {
-            completion(nil)
-        }
+        completion(DiscoveredPrinter(
+            name: sender.name, host: ip, model: model, location: location, uri: ippURI(host: ip, port: sender.port)
+        ))
     }
 
     func netService(_ sender: NetService, didNotResolve errorDict: [String: NSNumber]) {

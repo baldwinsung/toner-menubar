@@ -22,14 +22,14 @@ The app combines AppKit (menu bar via `NSStatusItem`) with SwiftUI (settings win
 
 - **TonerMenuBarApp.swift** — `@main` entry point, bridges to AppDelegate and hosts SwiftUI Settings scene
 - **AppDelegate.swift** — Manages the `NSStatusItem`, refresh timer, and menu bar display. Orchestrates `TonerMonitor` and updates the menu bar title/tooltip/context menu
-- **TonerMonitor.swift** — Defines `TonerSupply` and `PrinterStatus` models. `fetch()` retrieves printer status (currently returns mock data; intended for SNMP integration)
-- **Preferences.swift** — Singleton (`Preferences.shared`) with `@Published` properties (`printerIP`, `refreshInterval`) persisted to `UserDefaults`
-- **SettingsView.swift** — SwiftUI form bound to `Preferences.shared` for configuring IP and refresh interval (15–600s)
+- **PrinterDiscovery.swift** — Bonjour browse (`_ipp`/`_ipps`) plus the Mac's own printer list (`lpstat`); first hit wins. Everything stays on the main queue: a `NetService` made on a background queue never gets its address (the bug fixed 2026-12-28)
+- **TonerMonitor.swift** — SNMP (Printer MIB), falling back to **IPPMonitor.swift**; reads the alert table to name a low cartridge (`SupplyCondition`)
+- **Updater.swift** — Help → Check for Updates; the same file as the other menu bar apps
+- Command line: `--find-printer`, `--summary` (what Copy Summary copies), `--login-item on|off|status`. CI runs all three
 
-All source files live in `Sources/TonerMenuBar/`. There are no tests.
+All source files live in `Sources/TonerMenuBar/`. There are no unit tests.
 
 ## Key Details
 
 - `TonerSupply.shortCode` maps supply names to single-letter codes (B/C/M/Y) for the compact menu bar display
-- The refresh timer in AppDelegate uses `Preferences.shared.refreshInterval`
 - `TonerMonitor.fetch()` uses a callback-based async pattern `((PrinterStatus) -> Void)`

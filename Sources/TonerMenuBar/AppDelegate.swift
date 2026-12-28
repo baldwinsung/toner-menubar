@@ -38,6 +38,11 @@ enum PollSchedule: Int, CaseIterable {
 class AppDelegate: NSObject, NSApplicationDelegate {
 
     var statusItem: NSStatusItem!
+    static let repoURL = "https://github.com/baldwinsung/toner-menubar"
+    /// The menu is rebuilt after each poll, so the title is kept here.
+    var updateTitle = "Check for Updates…" { didSet { updateItem?.title = updateTitle } }
+    private weak var updateItem: NSMenuItem?
+    var pendingRelease: Updater.Release?
     let monitor = TonerMonitor()
     var lastUpdated: Date?
     let discovery = PrinterDiscovery()
@@ -85,6 +90,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.showNoPrinterFound()
         }
         discovery.startDiscovery()
+
+        // Quiet update check shortly after launch: only retitles the Help
+        // menu item if a newer release exists.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { self.runUpdateCheck(quiet: true) }
     }
 
     private func showNoPrinterFound() {
@@ -114,10 +123,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About TonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
-        aboutItem.target = self
-        menu.addItem(aboutItem)
-
+        addHelpMenu(to: menu)
+        menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
 
         statusItem.menu = menu
@@ -145,10 +152,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About TonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
-        aboutItem.target = self
-        menu.addItem(aboutItem)
-
+        addHelpMenu(to: menu)
+        menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
 
         statusItem.menu = menu
@@ -275,7 +280,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // A supply reporting an indeterminate level still needs to be visible.
         let readings = status.supplies.map {
-            MenuBarTitle.Reading(color: colorForSupply($0), text: $0.percent.map(String.init) ?? "?")
+            MenuBarTitle.Reading(color: colorForSupply($0), text: $0.percent.map(String.init) ?? ($0.condition == nil ? "?" : "Low"))
         }
         if let bubbles = MenuBarTitle.image(for: readings) {
             let attachment = NSTextAttachment()
@@ -324,15 +329,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
 
         for supply in status.supplies {
-            var title: String
-            if let percent = supply.percent {
-                title = "\(supply.name): \(percent)%"
-                // Raw counts only add something when they aren't just the percentage again.
-                if let lvl = supply.level, let max = supply.maxCapacity, max > 0, max != 100 {
-                    title += " (\(lvl)/\(max))"
-                }
-            } else {
-                title = "\(supply.name): level unknown"
+            var title = "\(supply.name): \(supply.levelText)"
+            // Raw counts only add something when they aren't just the percentage again.
+            if supply.percent != nil, let lvl = supply.level, let max = supply.maxCapacity, max > 0, max != 100 {
+                title += " (\(lvl)/\(max))"
             }
             let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             item.image = colorCircleImage(colorForSupply(supply))
@@ -408,26 +408,157 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About TonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
-        aboutItem.target = self
-        menu.addItem(aboutItem)
-
+        addHelpMenu(to: menu)
+        menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
 
         statusItem.menu = menu
     }
 
-    @objc func openAbout() {
-        let alert = NSAlert()
-        alert.messageText = "TonerMenuBar"
-        alert.informativeText = "A macOS menu bar utility that auto-discovers printers and displays toner levels via SNMP.\n\nhttps://github.com/baldwinsung/toner-menubar"
-        alert.alertStyle = .informational
-        alert.addButton(withTitle: "Open GitHub")
-        alert.addButton(withTitle: "OK")
+    /// The same Help menu as the other menu bar apps.
+    private func addHelpMenu(to menu: NSMenu) {
+        let helpMenu = NSMenu()
+        func add(_ title: String, _ action: Selector, _ key: String = "") -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.target = self
+            helpMenu.addItem(item)
+            return item
+        }
+        _ = add("About TonerMenuBar", #selector(showAbout))
+        updateItem = add(updateTitle, #selector(checkForUpdates))
+        helpMenu.addItem(.separator())
+        _ = add("Copy Summary", #selector(copySummary), "c")
+        helpMenu.addItem(.separator())
+        _ = add("GitHub: baldwinsung", #selector(openGitHub))
+        let helpItem = NSMenuItem(title: "Help", action: nil, keyEquivalent: "")
+        helpItem.submenu = helpMenu
+        menu.addItem(helpItem)
+    }
 
-        let response = alert.runModal()
-        if response == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(URL(string: "https://github.com/baldwinsung/toner-menubar")!)
+    @objc func copySummary() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(summary(), forType: .string)
+    }
+
+    /// Plain text to paste into a chat or a bug report. No computer or user name.
+    func summary() -> String {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        var lines = ["TonerMenuBar \(Updater.currentDisplayVersion) · macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"]
+
+        if printerIP.isEmpty {
+            lines.append("Printer: none found")
+        } else if let status = lastStatus {
+            lines.append("Printer: \(printerIP), " + (status.isOnline ? "online via \(status.source.rawValue)" : "answers neither SNMP nor IPP"))
+            lines += status.supplies.map { "\($0.name): \($0.levelText) (raw \($0.level.map(String.init) ?? "none"))" }
+            lines += status.paperTrays.map { "\($0.name): \($0.percent.map { "\($0)%" } ?? "level unknown")" }
+            if let pages = status.pageCount { lines.append("Total pages: \(pages)") }
+            lines.append("Printer alerts: " + (status.alerts.isEmpty ? "none" : status.alerts.map(\.text).joined(separator: ", ")))
+        } else {
+            lines.append("Printer: \(printerIP), waiting for its first answer")
+        }
+        if let updated = lastUpdated {
+            lines.append("Last polled: " + DateFormatter.localizedString(from: updated, dateStyle: .short, timeStyle: .medium))
+        }
+        lines.append("Poll schedule: \(currentSchedule.label)")
+        lines.append("Open at Login: " + (SMAppService.mainApp.status == .enabled ? "on" : "off"))
+        lines.append("Last search:")
+        lines += discovery.log.isEmpty ? ["  (none)"] : discovery.log.map { "  " + $0 }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - Help
+
+    @objc func showAbout() {
+        let body = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        let bold = NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize)
+        let para = NSMutableParagraphStyle()
+        para.alignment = .center
+        para.paragraphSpacing = 4
+        let credits = NSMutableAttributedString()
+        func add(_ text: String, font: NSFont, link: String? = nil) {
+            var attrs: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: para, .foregroundColor: NSColor.labelColor]
+            if let link = link, let url = URL(string: link) { attrs[.link] = url }
+            credits.append(NSAttributedString(string: text, attributes: attrs))
+        }
+        add("Finds your network printer and shows its toner levels, paper trays and page count.\n\n", font: body)
+        add("Privacy\n", font: bold)
+        add("No analytics. Talks only to your printer (SNMP, or IPP), and to GitHub for the update check.\n\n", font: body)
+        add("Source code (MIT License)", font: body, link: AppDelegate.repoURL)
+        add("\nRequires macOS 13 or later.", font: body)
+        AppDelegate.bringToFront()
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+    }
+
+    @objc func openGitHub() {
+        if let url = URL(string: "https://github.com/baldwinsung") { NSWorkspace.shared.open(url) }
+    }
+
+    @objc func checkForUpdates() {
+        if let rel = pendingRelease { offerUpdate(rel) } else { runUpdateCheck(quiet: false) }
+    }
+
+    func runUpdateCheck(quiet: Bool) {
+        if !quiet { updateTitle = "Checking for Updates…" }
+        Updater.latest { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                switch result {
+                case .success(let rel) where rel.build > Updater.currentBuild:
+                    self.pendingRelease = rel
+                    self.updateTitle = "⬆︎ Update to \(rel.displayVersion)…"
+                    if !quiet { self.offerUpdate(rel) }
+                case .success:
+                    self.updateTitle = "Check for Updates…"
+                    if !quiet { self.showAlert("You're up to date", message: "TonerMenuBar \(Updater.currentDisplayVersion) is the latest version.") }
+                case .failure(let err):
+                    self.updateTitle = "Check for Updates…"
+                    if !quiet { self.showAlert("Update check failed", message: err.localizedDescription) }
+                }
+            }
+        }
+    }
+
+    func offerUpdate(_ rel: Updater.Release) {
+        AppDelegate.bringToFront()
+        let alert = NSAlert()
+        alert.window.level = .floating
+        alert.messageText = "TonerMenuBar \(rel.displayVersion) is available"
+        alert.informativeText = "You have \(Updater.currentDisplayVersion).\n\n\(rel.notes)\n\nInstalling quits the app, replaces it in /Applications and reopens it."
+        alert.addButton(withTitle: "Install & Relaunch")
+        alert.addButton(withTitle: "Release Notes")
+        alert.addButton(withTitle: "Later")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            updateTitle = "Downloading \(rel.displayVersion)…"
+            Updater.install(rel) { [weak self] err in
+                guard let err = err else { return }
+                DispatchQueue.main.async {
+                    self?.updateTitle = "⬆︎ Update to \(rel.displayVersion)…"
+                    self?.showAlert("Update failed", message: err.localizedDescription)
+                }
+            }
+        case .alertSecondButtonReturn:
+            NSWorkspace.shared.open(rel.pageURL)
+        default:
+            break
+        }
+    }
+
+    func showAlert(_ title: String, message: String) {
+        AppDelegate.bringToFront()
+        let alert = NSAlert()
+        alert.window.level = .floating
+        alert.messageText = title
+        alert.informativeText = message
+        alert.runModal()
+    }
+
+    /// A menu bar (accessory) app isn't active, so its windows can open behind others.
+    static func bringToFront() {
+        if #available(macOS 14.0, *) {
+            NSApp.activate()
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
         }
     }
 

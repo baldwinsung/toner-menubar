@@ -70,6 +70,14 @@ jobs:
           cp TonerMenuBar.zip MacTonerMenuBar.zip
           cp TonerMenuBar.zip.sha256 MacTonerMenuBar.zip.sha256
 
+      - name: Find a printer over Bonjour
+        run: |
+          dns-sd -R "CI Printer" _ipp._tcp local 631 rp=ipp/print ty=CI & adv=$!
+          sleep 2
+          dist/TonerMenuBar.app/Contents/MacOS/TonerMenuBar --find-printer | tee found.txt
+          kill $adv
+          grep -q 'Found: CI Printer at ' found.txt
+
       - name: Install and uninstall test
         run: |
           mkdir -p /Applications/MacTonerMenuBar.app/Contents   # a copy under the old name
@@ -78,6 +86,8 @@ jobs:
           test ! -e /Applications/MacTonerMenuBar.app
           sleep 3
           pgrep -x TonerMenuBar   # launched and still running
+          /Applications/TonerMenuBar.app/Contents/MacOS/TonerMenuBar --summary | tee summary.txt
+          grep -q '^TonerMenuBar [0-9].* · macOS ' summary.txt
           /Applications/TonerMenuBar.app/Contents/MacOS/TonerMenuBar --login-item status | tee login.txt
           grep -q 'Login: on' login.txt
           bash uninstall.sh --dry-run --purge
