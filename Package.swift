@@ -3,19 +3,19 @@
 import PackageDescription
 
 let package = Package(
-    name: "SimpleTonerBar",
+    name: "TonerMenuBar",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "SimpleTonerBar", targets: ["SimpleTonerBar"])
+        .executable(name: "TonerMenuBar", targets: ["TonerMenuBar"])
     ],
     dependencies: [
         .package(url: "https://github.com/darrellroot/SwiftSnmpKit", from: "0.2.0")
     ],
     targets: [
         .executableTarget(
-            name: "SimpleTonerBar",
+            name: "TonerMenuBar",
             dependencies: ["SwiftSnmpKit"],
-            path: "Sources/SimpleTonerBar"
+            path: "Sources/TonerMenuBar"
         )
     ]
 )

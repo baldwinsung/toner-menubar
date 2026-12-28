@@ -1,5 +1,5 @@
 #!/bin/bash
-# bundle.sh — build MacTonerMenuBar.app (universal with full Xcode) into dist/.
+# bundle.sh — build TonerMenuBar.app (universal with full Xcode) into dist/.
 # Signed with $SIGN_IDENTITY (CI: the fixed self-signed certificate, so the
 # signature's requirement stays the same across releases), else ad-hoc.
 # Used by build.sh (local install) and by CI (.github/workflows/build.yml).
@@ -7,9 +7,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="MacTonerMenuBar"            # .app and process name
-BUNDLE_ID="com.baldwinsung.SimpleTonerBar"   # kept from before the rename, so settings carry over
-PRODUCT="SimpleTonerBar"         # SwiftPM product (unchanged)
+APP="TonerMenuBar"            # .app and process name
+BUNDLE_ID="com.baldwinsung.SimpleTonerBar"   # kept from before the renames, so settings carry over
+PRODUCT="TonerMenuBar"        # SwiftPM product
 VERSION="$(tr -d '[:space:]' < VERSION)"
 BUILD="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
 

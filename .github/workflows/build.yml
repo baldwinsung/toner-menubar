@@ -25,7 +25,7 @@ jobs:
           echo "tag=v$version.$build" >> "$GITHUB_OUTPUT"
 
       - name: Shell check
-        run: bash -n bundle.sh build.sh install.sh
+        run: bash -n bundle.sh build.sh install.sh uninstall.sh
 
       # A fixed self-signed certificate: anything macOS ties to the app's
       # signature (privacy permissions, keychain access) then carries over
@@ -54,26 +54,39 @@ jobs:
           SIGN_IDENTITY: ${{ steps.sign.outputs.identity || '-' }}
         run: |
           BUILD_NUMBER=${{ steps.v.outputs.build }} ./bundle.sh
-          app=dist/MacTonerMenuBar.app
+          app=dist/TonerMenuBar.app
           codesign -dv "$app" 2>&1 | grep -E 'Identifier|Signature'
           codesign -d -r- "$app" 2>&1 | grep designated
-          lipo -archs "$app/Contents/MacOS/MacTonerMenuBar"
+          lipo -archs "$app/Contents/MacOS/TonerMenuBar"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist"
 
       - name: Package
         run: |
           cd dist
-          ditto -c -k --keepParent MacTonerMenuBar.app MacTonerMenuBar.zip
-          shasum -a 256 MacTonerMenuBar.zip > MacTonerMenuBar.zip.sha256
-          cat MacTonerMenuBar.zip.sha256
+          ditto -c -k --keepParent TonerMenuBar.app TonerMenuBar.zip
+          shasum -a 256 TonerMenuBar.zip > TonerMenuBar.zip.sha256
+          cat TonerMenuBar.zip.sha256
+          # MacTonerMenuBar's updater asks for these names; same file, so it can update itself.
+          cp TonerMenuBar.zip MacTonerMenuBar.zip
+          cp TonerMenuBar.zip.sha256 MacTonerMenuBar.zip.sha256
 
-      - name: Install test (install.sh on the built zip)
+      - name: Install and uninstall test
         run: |
-          OPEN_AS_UID=$(id -u) bash install.sh --zip dist/MacTonerMenuBar.zip --sha256 dist/MacTonerMenuBar.zip.sha256 || true
-          test -d /Applications/MacTonerMenuBar.app
+          mkdir -p /Applications/MacTonerMenuBar.app/Contents   # a copy under the old name
+          bash install.sh --zip dist/TonerMenuBar.zip --sha256 dist/TonerMenuBar.zip.sha256
+          test -d /Applications/TonerMenuBar.app
+          test ! -e /Applications/MacTonerMenuBar.app
           sleep 3
-          pgrep -x MacTonerMenuBar   # launched and still running
-          pkill -x MacTonerMenuBar || true
+          pgrep -x TonerMenuBar   # launched and still running
+          /Applications/TonerMenuBar.app/Contents/MacOS/TonerMenuBar --login-item status | tee login.txt
+          grep -q 'Login: on' login.txt
+          bash uninstall.sh --dry-run --purge
+          test -d /Applications/TonerMenuBar.app
+          cp -R /Applications/TonerMenuBar.app "$RUNNER_TEMP/"
+          bash uninstall.sh --purge
+          test ! -e /Applications/TonerMenuBar.app
+          if pgrep -x TonerMenuBar; then exit 1; fi
+          "$RUNNER_TEMP/TonerMenuBar.app/Contents/MacOS/TonerMenuBar" --login-item status
 
       - name: Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -81,6 +94,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git log -1 --format='%s%n%n%b' | grep -v '^Co-Authored-By' > notes.txt
-          gh release create "${{ steps.v.outputs.tag }}" dist/MacTonerMenuBar.zip dist/MacTonerMenuBar.zip.sha256 install.sh \
-            --target "$GITHUB_SHA" --title "MacTonerMenuBar ${{ steps.v.outputs.version }} (${{ steps.v.outputs.build }})" \
+          gh release create "${{ steps.v.outputs.tag }}" dist/TonerMenuBar.zip dist/TonerMenuBar.zip.sha256 install.sh uninstall.sh \
+            dist/MacTonerMenuBar.zip dist/MacTonerMenuBar.zip.sha256 \
+            --target "$GITHUB_SHA" --title "TonerMenuBar ${{ steps.v.outputs.version }} (${{ steps.v.outputs.build }})" \
             --notes-file notes.txt

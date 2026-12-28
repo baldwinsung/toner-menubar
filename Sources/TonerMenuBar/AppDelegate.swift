@@ -114,7 +114,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About MacTonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: "About TonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
 
@@ -145,7 +145,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About MacTonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: "About TonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
 
@@ -168,7 +168,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let alert = NSAlert()
         alert.messageText = "Move to Applications?"
-        alert.informativeText = "MacTonerMenuBar is not in your Applications folder. Would you like to move it there?"
+        alert.informativeText = "TonerMenuBar is not in your Applications folder. Would you like to move it there?"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Move to Applications")
         alert.addButton(withTitle: "Not Now")
@@ -401,14 +401,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let loginItem = NSMenuItem(title: "Start at Login", action: #selector(toggleLoginItem(_:)), keyEquivalent: "")
+        let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLoginItem(_:)), keyEquivalent: "")
         loginItem.target = self
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(loginItem)
 
         menu.addItem(NSMenuItem.separator())
 
-        let aboutItem = NSMenuItem(title: "About MacTonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: "About TonerMenuBar", action: #selector(openAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
 
@@ -419,7 +419,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openAbout() {
         let alert = NSAlert()
-        alert.messageText = "MacTonerMenuBar"
+        alert.messageText = "TonerMenuBar"
         alert.informativeText = "A macOS menu bar utility that auto-discovers printers and displays toner levels via SNMP.\n\nhttps://github.com/baldwinsung/toner-menubar"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Open GitHub")

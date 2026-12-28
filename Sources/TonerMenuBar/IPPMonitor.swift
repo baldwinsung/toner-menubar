@@ -65,7 +65,7 @@ enum IPPMonitor {
         }
         """
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("SimpleTonerBar-supplies-\(UUID().uuidString).test")
+            .appendingPathComponent("TonerMenuBar-supplies-\(UUID().uuidString).test")
         do {
             try contents.write(to: url, atomically: true, encoding: .utf8)
             return url

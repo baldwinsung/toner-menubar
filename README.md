@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/banner.png" alt="MacTonerMenuBar: Printer toner, trays and page counts in the menu bar." width="100%">
+  <img src="screenshots/banner.png" alt="TonerMenuBar: Printer toner, trays and page counts in the menu bar." width="100%">
 </p>
 
 <p align="center">
@@ -15,9 +15,9 @@
 curl -fsSL https://raw.githubusercontent.com/baldwinsung/toner-menubar/main/install.sh | bash
 ```
 
-Installs as `/Applications/MacTonerMenuBar.app` (called SimpleTonerBar before
-2026-11-18; `build.sh` removes the old copy, settings carry over). The Swift
-package and target keep the old `SimpleTonerBar` name.
+Installs as `/Applications/TonerMenuBar.app` (called MacTonerMenuBar before
+2026-12-28, and SimpleTonerBar before that; the installer removes old copies,
+settings carry over).
 
 A lightweight macOS menu bar utility that auto-discovers network printers and displays toner levels, paper tray status, and page counts via SNMP.
 
@@ -50,7 +50,7 @@ Click the menu bar icon to see:
 - **Color-coded display** — colored circles for Black, Cyan, Magenta, and Yellow in both the menu bar and dropdown
 - **Configurable poll schedule** — choose from Twice Daily (10am & 7pm), Every Hour, Every 6 Hours, or Once Daily (10am)
 - **Manual refresh** — poll on demand via the dropdown menu (Cmd+R)
-- **Start at Login** — toggle to launch automatically on login
+- **Open at Login** — toggle to launch automatically on login
 - **Move to Applications** — on first launch, offers to install itself to `/Applications`
 - **Offline detection** — shows "Offline" when the printer is unreachable
 - **Menu bar only** — runs as a background utility with no Dock icon
@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/baldwinsung/toner-menubar/main/inst
 
 Downloads the latest [release](https://github.com/baldwinsung/toner-menubar/releases)
 (universal, signed with a fixed self-signed certificate), checks its SHA-256, quits the running app, removes
-older copies (including `SimpleTonerBar.app`), installs to `/Applications` and
+older copies (including `MacTonerMenuBar.app` and `SimpleTonerBar.app`), installs to `/Applications` and
 relaunches. Settings carry over. Behind a proxy, `export https_proxy=…` first.
 
 Every push to `main` builds on GitHub Actions (macOS) and publishes release
@@ -80,18 +80,42 @@ From source instead (Xcode command line tools): `./build.sh`.
 To launch after installing:
 
 ```bash
-open /Applications/MacTonerMenuBar.app
+open /Applications/TonerMenuBar.app
 ```
+
+### Options
+
+The installer adds the app to **Open at Login**; turn it off any time in the
+app's menu. Updates from the app's menu keep your choice. To install without
+changing Open at Login:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/baldwinsung/toner-menubar/main/install.sh | bash -s -- --no-login
+```
+
+## Uninstall
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/baldwinsung/toner-menubar/main/uninstall.sh | bash
+```
+
+Quits TonerMenuBar, takes it out of Open at Login and removes it (also copies under
+earlier names). Your settings are kept. Add options after `bash -s --`:
+
+| Option | What it does |
+|---|---|
+| `--purge` | also removes its settings, caches and permissions |
+| `--dry-run` | shows what would be removed, changes nothing |
 
 ## Build from Source
 
-**Xcode:** Open `Package.swift` and run the `SimpleTonerBar` target.
+**Xcode:** Open `Package.swift` and run the `TonerMenuBar` target.
 
 **CLI (development):**
 
 ```bash
 swift build
-swift run SimpleTonerBar
+swift run TonerMenuBar
 ```
 
 ## Dependencies
